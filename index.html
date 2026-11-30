@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CBT Exam Guard Pro - Koding & Kecerdasan Artifisial</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body, html {
+      font-family: 'Inter', sans-serif;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    /* Izinkan seleksi teks pada area admin agar mudah membaca/menyalin laporan */
+    .admin-selectable {
+      -webkit-user-select: text;
+      -moz-user-select: text;
+      -ms-user-select: text;
+      user-select: text;
+    }
+
+    /* Aturan cetak hanya untuk area laporan admin */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printArea, #printArea * {
+        visibility: visible;
+      }
+      #printArea {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+
+    /* Watermark Latar Belakang Ujian */
+    .watermark-bg {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(15, 23, 42, 0.015),
+        rgba(15, 23, 42, 0.015) 110px,
+        rgba(37, 99, 235, 0.03) 110px,
+        rgba(37, 99, 235, 0.03) 220px
+      );
+    }
+
+    @keyframes pulse-red {
+      0%, 100% { opacity: 0.96; }
+      50% { opacity: 1; }
+    }
+    .security-overlay {
+      animation: pulse-red 1.6s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased watermark-bg">
+
+  <!-- TOAST / NOTIFIKASI PESAN -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm w-full bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3 transition-all">
+    <i id="toastIcon" data-lucide="info" class="w-5 h-5 text-blue-400 flex-shrink-0"></i>
+    <p id="toastMessage" class="text-xs font-medium flex-grow"></p>
+    <button onclick="hideToast()" class="text-slate-400 hover:text-white p-1 rounded-lg">
+      <i data-lucide="x" class="w-4 h-4"></i>
+    </button>
+  </div>
+
+  <!-- 1. SECURITY OVERLAY MODAL -->
+  <div id="securityScreen" class="fixed inset-0 bg-slate-950/95 z-50 hidden flex-col items-center justify-center p-6 text-center text-white security-overlay backdrop-blur-md">
+    <div class="bg-red-950/60 p-8 rounded-2xl border border-red-500/40 max-w-md w-full shadow-2xl">
+      <div class="w-16 h-16 bg-red-600/20 text-red-400 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-500/40">
+        <i data-lucide="shield-alert" class="w-10 h-10"></i>
+      </div>
+      <h2 class="text-2xl font-bold text-red-400 mb-2">PERINGATAN KEAMANAN!</h2>
+      <p id="securityReason" class="text-slate-200 text-sm mb-6 leading-relaxed">Aktivitas terlarang terdeteksi selama sesi ujian berlangsung.</p>
+      <div class="bg-red-950/80 rounded-xl p-4 mb-6 border border-red-800/60">
+        <p class="text-xs text-red-300 uppercase tracking-wider font-semibold mb-1">Sisa Kesempatan (Strike)</p>
+        <span id="strikeCounter" class="text-3xl font-extrabold text-red-400">3 / 3</span>
+      </div>
+      <button type="button" onclick="resumeExam()" class="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+        <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+        Kembali ke Ujian &amp; Fullscreen
+      </button>
+    </div>
+  </div>
+
+  <!-- CONTAINER UTAMA -->
+  <div id="app" class="flex-grow flex flex-col">
+
+    <!-- 2. TOP ROLE SWITCHER NAV -->
+    <nav id="roleNav" class="bg-slate-900 text-white px-4 sm:px-6 py-3 flex justify-between items-center text-xs shadow-md sticky top-0 z-30">
+      <div class="flex items-center gap-2.5 font-bold tracking-wide">
+        <div class="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/40 flex items-center justify-center">
+          <i data-lucide="shield" class="w-4 h-4 text-blue-400"></i>
+        </div>
+        <span>CBT EXAM GUARD PRO</span>
+      </div>
+      <div class="flex items-center gap-1 bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <button type="button" id="btnRoleStudent" onclick="switchRole('student')" class="px-3 py-1.5 rounded-lg font-semibold transition bg-blue-600 text-white shadow">
+          Portal Siswa
+        </button>
+        <button type="button" id="btnRoleAdmin" onclick="switchRole('admin')" class="px-3 py-1.5 rounded-lg font-semibold transition text-slate-300 hover:text-white">
+          Portal Admin
+        </button>
+      </div>
+    </nav>
+
+    <!-- 3. MODUL LOGIN SISWA -->
+    <section id="loginSection" class="flex-grow flex items-center justify-center p-4 sm:p-6">
+      <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl max-w-md w-full border border-slate-200">
+        <div class="text-center mb-6">
+          <div class="w-14 h-14 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md shadow-blue-500/25">
+            <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+          </div>
+          <h1 class="text-2xl font-bold text-slate-800">Login Peserta Ujian</h1>
+          <p class="text-xs text-slate-500 mt-1">Sistem Ujian Online Anti-Nyontek (50 Soal)</p>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 mb-5 text-xs text-amber-900 flex items-start gap-2.5">
+          <i data-lucide="shield-check" class="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5"></i>
+          <div class="leading-relaxed">
+            <span class="font-bold block mb-1">Ketentuan Ujian:</span>
+            &bull; Layar otomatis masuk mode Fullscreen saat ujian dimulai.<br>
+            &bull; Dilarang screenshot, copy-paste, klik kanan, atau pindah tab.<br>
+            &bull; Batas pelanggaran: <strong>3x Peringatan (Strike)</strong> — ujian otomatis dikumpulkan jika habis.
+          </div>
+        </div>
+
+        <form id="loginForm" onsubmit="handleStartExam(event)" class="space-y-4">
+          <div>
+            <label for="studentName" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Nama Peserta</label>
+            <input type="text" id="studentName" required placeholder="Contoh: Budi Santoso" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition">
+          </div>
+          <div>
+            <label for="studentId" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Nomor Ujian / NISN</label>
+            <input type="text" id="studentId" required placeholder="Contoh: 20261099" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition">
+          </div>
+          <div>
+            <label for="examSubject" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Mata Pelajaran</label>
+            <select id="examSubject" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm bg-white transition">
+              <option value="Koding dan Kecerdasan Artifisial" selected>Koding dan Kecerdasan Artifisial</option>
+              <option value="Koding dan Kecerdasan Artifisial Kelas X">Koding dan Kecerdasan Artifisial Kelas X</option>
+              <option value="Koding dan Kecerdasan Artifisial Kelas XI">Koding dan Kecerdasan Artifisial Kelas XI</option>
+              <option value="Pemograman Perangkat Bergerak Kelas XI">Pemograman Perangkat Bergerak Kelas XI</option>
+              <option value="Pemograman Perangkat Bergerak Kelas XII">Pemograman Perangkat Bergerak Kelas XII</option>
+              <option value="Desain Grafis Kelas XII">Desain Grafis Kelas XII</option>
+              <option value="Pemograman Web Kelas XI">Pemograman Web Kelas XI</option>
+              <option value="Pemograman Web Kelas XII">Pemograman Web Kelas XII</option>
+            </select>
+          </div>
+          <div>
+            <label for="examToken" class="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              Token Ujian (Token: <span class="text-blue-600 font-bold">CBT2026</span>)
+            </label>
+            <input type="text" id="examToken" required value="CBT2026" placeholder="Masukkan Token" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-mono tracking-wider uppercase transition">
+          </div>
+
+          <div id="loginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-xl text-center font-medium"></div>
+
+          <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-600/30 transition active:scale-95 flex items-center justify-center gap-2 mt-2">
+            <i data-lucide="play-circle" class="w-5 h-5"></i>
+            Mulai Ujian Sekarang
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 4. LOGIN ADMIN SECTION -->
+    <section id="adminLoginSection" class="hidden flex-grow flex items-center justify-center p-4 sm:p-6">
+      <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl max-w-md w-full border border-slate-200">
+        <div class="text-center mb-6">
+          <div class="w-14 h-14 bg-slate-900 text-white rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md">
+            <i data-lucide="user-cog" class="w-8 h-8"></i>
+          </div>
+          <h1 class="text-2xl font-bold text-slate-800">Login Administrator</h1>
+          <p class="text-xs text-slate-500 mt-1">Portal Pengawasan &amp; Rekap Hasil Ujian</p>
+        </div>
+
+        <form id="adminLoginForm" onsubmit="handleAdminLogin(event)" class="space-y-4">
+          <div>
+            <label for="adminPassword" class="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              Password Admin (Default: <span class="text-slate-900 font-bold">admin123</span>)
+            </label>
+            <input type="password" id="adminPassword" required placeholder="Masukkan Password Admin" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-slate-800 outline-none text-sm transition">
+          </div>
+          <div id="adminLoginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-xl text-center font-medium"></div>
+
+          <button type="submit" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-5 h-5"></i>
+            Masuk ke Portal Admin
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 5. DASHBOARD ADMIN -->
+    <section id="adminDashboardSection" class="hidden flex-grow p-4 sm:p-6 max-w-7xl mx-auto w-full flex-col space-y-6 admin-selectable">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="layout-dashboard" class="w-6 h-6 text-blue-600"></i>
+            Dashboard Pengawasan &amp; Rekap Nilai
+          </h1>
+          <p class="text-xs text-slate-500 mt-1">Pantau nilai peserta, statistik ujian, dan catatan pelanggaran anti-cheat secara real-time.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportToCSV()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95">
+            <i data-lucide="download" class="w-4 h-4"></i> Ekspor CSV
+          </button>
+          <button type="button" onclick="printReport()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95">
+            <i data-lucide="printer" class="w-4 h-4"></i> Cetak Laporan
+          </button>
+          <button type="button" onclick="clearAllData()" class="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 active:scale-95">
+            <i data-lucide="trash-2" class="w-4 h-4"></i> Reset Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Kartu Statistik -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i data-lucide="users" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 font-medium block">Total Peserta Ujian</span>
+            <span id="statTotalStudents" class="text-2xl font-bold text-slate-800">0</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i data-lucide="calculator" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 font-medium block">Rata-Rata Nilai</span>
+            <span id="statAvgScore" class="text-2xl font-bold text-slate-800">0</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i data-lucide="trending-up" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 font-medium block">Nilai Tertinggi</span>
+            <span id="statHighestScore" class="text-2xl font-bold text-slate-800">0</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i data-lucide="trending-down" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 font-medium block">Nilai Terendah</span>
+            <span id="statLowestScore" class="text-2xl font-bold text-slate-800">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel Hasil Ujian Peserta -->
+      <div id="printArea" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50">
+          <div class="relative w-full sm:w-80 no-print">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input type="text" id="searchStudent" oninput="filterAdminTable()" placeholder="Cari Nama, NISN, atau Mapel..." class="w-full pl-9 pr-4 py-2 bg-white rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+          </div>
+          <div class="text-xs text-slate-500 font-medium">
+            Menampilkan <span id="recordCount" class="font-bold text-slate-800">0</span> hasil ujian
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase font-bold border-b border-slate-200">
+                <th class="p-4">Peserta</th>
+                <th class="p-4">Mata Pelajaran</th>
+                <th class="p-4 text-center">Benar / Salah</th>
+                <th class="p-4 text-center">Nilai Akhir</th>
+                <th class="p-4">Pelanggaran (Strike)</th>
+                <th class="p-4">Waktu Selesai</th>
+                <th class="p-4 text-center no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="adminResultTableBody" class="divide-y divide-slate-200 text-xs text-slate-700 font-medium">
+              <!-- Baris tabel dimuat dinamis -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. DASHBOARD UJIAN SISWA / CBT ENGINE -->
+    <section id="examSection" class="hidden flex-grow flex-col">
+      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20 shadow-sm">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="bg-blue-100 text-blue-700 px-2.5 py-1.5 rounded-lg font-bold text-xs uppercase tracking-wide flex-shrink-0">CBT Online</div>
+          <div class="truncate">
+            <h2 id="dispStudentName" class="font-bold text-slate-800 text-sm leading-tight truncate">Nama Peserta</h2>
+            <p id="dispStudentSubj" class="text-xs text-slate-500 truncate">Mata Pelajaran: -</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-4 flex-shrink-0">
+          <div class="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 px-3 py-1.5 rounded-xl font-mono text-sm font-bold shadow-inner">
+            <i data-lucide="clock" class="w-4 h-4 animate-pulse"></i>
+            <span id="timerDisplay">60:00</span>
+          </div>
+          <button type="button" onclick="toggleVirtualKeyboard()" class="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition" title="Papan Ketik Layar">
+            <i data-lucide="keyboard" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">V-Keyboard</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-grow p-4 sm:p-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <!-- Main Question Box -->
+        <div class="lg:col-span-3 flex flex-col bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-6 py-3 flex items-center justify-between text-sm">
+            <span class="font-bold text-slate-700">Soal No. <span id="currentQuestionNum" class="text-blue-600">1</span> / 50</span>
+            <span class="text-xs bg-slate-200 text-slate-700 px-3 py-1 rounded-full font-semibold">Pilihan Ganda</span>
+          </div>
+
+          <div class="p-6 flex-grow flex flex-col justify-between">
+            <div>
+              <div id="questionText" class="text-slate-800 font-semibold text-base sm:text-lg mb-6 leading-relaxed">
+                <!-- Teks soal dimuat di sini -->
+              </div>
+
+              <div id="optionsContainer" class="space-y-3">
+                <!-- Pilihan jawaban A-E dimuat di sini -->
+              </div>
+            </div>
+
+            <!-- Virtual Keyboard Panel -->
+            <div id="virtualKeyboardPanel" class="hidden mt-6 p-4 bg-slate-100 border border-slate-200 rounded-xl">
+              <div class="flex justify-between items-center mb-2">
+                <span class="text-xs font-semibold text-slate-600">Catatan Singkat (Virtual Keyboard System)</span>
+                <button type="button" onclick="toggleVirtualKeyboard()" class="text-xs font-semibold text-red-600 hover:underline">Tutup</button>
+              </div>
+              <textarea id="vkTargetInput" rows="2" class="w-full p-2.5 text-sm bg-white border border-slate-300 rounded-xl outline-none mb-3 text-slate-800" placeholder="Gunakan tombol di bawah untuk mencatat..." readonly></textarea>
+              <div id="vkKeys" class="grid grid-cols-7 sm:grid-cols-10 gap-1.5 text-center font-bold text-xs">
+                <!-- Tombol keyboard virtual -->
+              </div>
+            </div>
+
+            <!-- Bottom Action Navigation -->
+            <div class="pt-6 border-t border-slate-100 mt-6 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnPrev" onclick="navigateQuestion(-1)" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-sm transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i> Sebelumnya
+                </button>
+                <button type="button" id="btnNext" onclick="navigateQuestion(1)" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold text-sm shadow-md transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
+                  Berikutnya <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnFlag" onclick="toggleFlag()" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-xl font-semibold text-sm transition flex items-center gap-1.5">
+                  <i data-lucide="flag" class="w-4 h-4"></i>
+                  <span id="flagText">Ragu-ragu</span>
+                </button>
+                <button type="button" onclick="confirmSubmitExam()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition flex items-center gap-1.5 active:scale-95">
+                  <i data-lucide="check-circle" class="w-4 h-4"></i> Selesai Ujian
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Question Navigation Grid (1 - 50) -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm mb-1 flex items-center gap-2">
+              <i data-lucide="grid" class="w-4 h-4 text-blue-600"></i>
+              Navigasi Soal (50 Soal)
+            </h3>
+            <p class="text-xs text-slate-500 mb-4">Klik nomor untuk melompat ke soal.</p>
+
+            <div id="questionGrid" class="grid grid-cols-5 sm:grid-cols-5 gap-2 max-h-80 overflow-y-auto p-1">
+              <!-- Nomor-nomor soal 1-50 -->
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="border-t border-slate-100 pt-4 mt-6 space-y-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 bg-blue-600 rounded"></span>
+              <span class="text-slate-600">Sudah Dijawab</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 bg-amber-400 rounded"></span>
+              <span class="text-slate-600">Ragu-ragu</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 bg-slate-100 border border-slate-300 rounded"></span>
+              <span class="text-slate-600">Belum Dijawab</span>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- 7. HASIL UJIAN SISWA -->
+    <section id="resultSection" class="hidden flex-grow flex items-center justify-center p-4 sm:p-6">
+      <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl max-w-lg w-full border border-slate-200">
+        <div class="text-center mb-6">
+          <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="award" class="w-10 h-10"></i>
+          </div>
+          <h2 class="text-2xl font-bold text-slate-800">Ujian Selesai!</h2>
+          <p class="text-xs text-slate-500 mt-1">Hasil dan ringkasan ujian telah tersimpan ke sistem.</p>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 mb-6 text-center">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">Skor Akhir Anda</span>
+          <span id="finalScore" class="text-5xl font-extrabold text-blue-600">0</span>
+          <span class="text-slate-400 font-bold text-lg"> / 100</span>
+
+          <div class="grid grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-200 text-xs">
+            <div>
+              <span class="text-slate-500 block">Jawaban Benar</span>
+              <span id="correctCount" class="text-base font-bold text-emerald-600">0</span>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Jawaban Salah</span>
+              <span id="wrongCount" class="text-base font-bold text-red-600">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-amber-500"></i>
+            Catatan Keamanan (Security Log)
+          </h4>
+          <div id="securityLogList" class="bg-slate-900 text-slate-300 text-xs font-mono p-3 rounded-xl max-h-36 overflow-y-auto space-y-1 border border-slate-800">
+            <!-- Log kejadian -->
+          </div>
+        </div>
+
+        <button type="button" onclick="location.reload()" class="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Kembali ke Halaman Utama
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- MODAL KONFIRMASI SUBMIT -->
+  <div id="submitModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 text-center border border-slate-200">
+      <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="help-circle" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-800 mb-2">Kumpulkan Jawaban?</h3>
+      <p class="text-xs text-slate-500 mb-6 leading-relaxed">Pastikan Anda telah memeriksa kembali seluruh jawaban (50 Soal) sebelum menyelesaikan ujian.</p>
+
+      <div class="flex gap-3">
+        <button type="button" onclick="closeSubmitModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-sm transition">
+          Batal
+        </button>
+        <button type="button" onclick="submitExam()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm transition shadow-md">
+          Ya, Kumpulkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- DATABASE 50 SOAL UJIAN (KODING & KECERDASAN ARTIFISIAL) ---
+    const examQuestions = [
+      {
+        id: 1,
+        question: "Seorang siswa menemukan bahwa komputer laboratorium tidak dapat terhubung ke internet. Beberapa komputer mengalami masalah yang sama, sedangkan komputer lainnya berfungsi normal. Langkah problem solving yang paling tepat adalah ....",
+        options: [
+          "Memeriksa penyebab gangguan jaringan",
+          "Mengganti seluruh komputer laboratorium",
+          "Menghapus semua aplikasi komputer",
+          "Menghentikan kegiatan pembelajaran komputer",
+          "Menyalahkan petugas laboratorium sekolah"
+        ],
+        answer: 0
+      },
+      {
+        id: 2,
+        question: "Sebuah kelompok membuat aplikasi perpustakaan, tetapi fitur pencarian buku tidak berfungsi. Agar masalah dapat diselesaikan secara sistematis, kelompok tersebut sebaiknya ....",
+        options: [
+          "Mengganti seluruh rancangan aplikasi",
+          "Menguji fungsi pencarian secara bertahap",
+          "Menyalin aplikasi perpustakaan lainnya",
+          "Menghapus seluruh data perpustakaan",
+          "Mengabaikan fitur pencarian buku"
+        ],
+        answer: 1
+      },
+      {
+        id: 3,
+        question: "Dalam proyek pembuatan website sekolah, siswa membagi pekerjaan menjadi desain halaman, pengolahan data, dan pembuatan navigasi. Strategi tersebut merupakan penerapan ....",
+        options: [
+          "Abstraksi informasi yang tidak penting",
+          "Pengenalan pola tampilan halaman",
+          "Dekomposisi masalah menjadi bagian",
+          "Pengujian program tanpa perencanaan",
+          "Pengulangan pekerjaan secara otomatis"
+        ],
+        answer: 2
+      },
+      {
+        id: 4,
+        question: "Seorang siswa gagal menjalankan program pertamanya. Ia mempelajari pesan kesalahan, mencari penyebab, kemudian mencoba memperbaiki kode. Sikap tersebut menunjukkan ....",
+        options: [
+          "Menghindari tantangan pembelajaran teknologi",
+          "Menghafal kode tanpa memahami fungsi",
+          "Mengandalkan jawaban dari teman",
+          "Membangun pola pikir pemecahan masalah",
+          "Mengganti program sebelum melakukan evaluasi"
+        ],
+        answer: 3
+      },
+      {
+        id: 5,
+        question: "Siswa membuat poster digital tentang bahaya perundungan. Ia menemukan informasi dari beberapa website dengan isi berbeda. Tindakan paling tepat sebelum poster dipublikasikan adalah ....",
+        options: [
+          "Memilih informasi yang paling menarik",
+          "Menyalin seluruh informasi dari internet",
+          "Menggunakan sumber tanpa pemeriksaan",
+          "Mengutamakan desain daripada kebenaran",
+          "Memverifikasi informasi dari sumber terpercaya"
+        ],
+        answer: 4
+      },
+      {
+        id: 6,
+        question: "Sebuah aplikasi mengalami kesalahan ketika menghitung nilai siswa. Programmer menemukan tiga kemungkinan penyebab. Langkah selanjutnya yang paling tepat adalah ....",
+        options: [
+          "Menghapus seluruh fungsi penghitungan",
+          "Menguji setiap kemungkinan penyebab kesalahan",
+          "Mengganti komputer dengan perangkat baru",
+          "Menyalin kode dari aplikasi lain",
+          "Menghentikan pengembangan aplikasi sekolah"
+        ],
+        answer: 1
+      },
+      {
+        id: 7,
+        question: "Dalam mempelajari aplikasi desain baru, seorang siswa belum memahami fitur pengaturan warna. Strategi belajar yang paling efektif adalah ....",
+        options: [
+          "Menghindari fitur yang belum dipahami",
+          "Menghafal semua menu aplikasi",
+          "Mencoba fitur melalui latihan bertahap",
+          "Menyerahkan pekerjaan kepada teman",
+          "Menghapus aplikasi dari perangkat komputer"
+        ],
+        answer: 2
+      },
+      {
+        id: 8,
+        question: "Tim siswa membuat aplikasi absensi, tetapi hasil pengujian menunjukkan beberapa data tidak tersimpan. Tindakan problem solving yang tepat adalah ....",
+        options: [
+          "Mengabaikan data yang tidak tersimpan",
+          "Mengganti seluruh anggota kelompok",
+          "Menghapus semua data pengguna",
+          "Memeriksa proses penyimpanan data",
+          "Menghentikan proyek aplikasi absensi"
+        ],
+        answer: 3
+      },
+      {
+        id: 9,
+        question: "Siswa diminta membuat solusi digital untuk mengurangi antrean kantin. Sebelum menentukan aplikasi yang akan dibuat, langkah terbaik adalah ....",
+        options: [
+          "Mengidentifikasi kebutuhan pengguna kantin",
+          "Membeli perangkat komputer tambahan",
+          "Membuat desain tanpa analisis masalah",
+          "Menyalin aplikasi kantin terkenal",
+          "Menentukan warna aplikasi terlebih dahulu"
+        ],
+        answer: 0
+      },
+      {
+        id: 10,
+        question: "Setelah menyelesaikan program, siswa membandingkan hasil dengan tujuan awal dan memperbaiki bagian yang belum sesuai. Kegiatan tersebut disebut ....",
+        options: [
+          "Menyalin program tanpa pemeriksaan",
+          "Menghafalkan seluruh kode pemrograman",
+          "Menghindari pengujian hasil pekerjaan",
+          "Menghapus program yang telah dibuat",
+          "Mengevaluasi dan memperbaiki solusi"
+        ],
+        answer: 4
+      },
+      {
+        id: 11,
+        question: "Siswa membuat sistem peminjaman buku. Ia membagi sistem menjadi pencatatan anggota, pencatatan buku, transaksi peminjaman, dan laporan. Pilar yang digunakan adalah ....",
+        options: [
+          "Abstraksi terhadap informasi penting",
+          "Pengenalan pola dalam data",
+          "Dekomposisi sistem menjadi bagian",
+          "Penyusunan algoritma secara berurutan",
+          "Evaluasi tampilan aplikasi digital"
+        ],
+        answer: 2
+      },
+      {
+        id: 12,
+        question: "Dalam membuat aplikasi jadwal pelajaran, siswa hanya menggunakan informasi hari, jam, kelas, dan mata pelajaran. Informasi dekorasi ruang kelas tidak dimasukkan. Kegiatan tersebut merupakan ....",
+        options: [
+          "Pengulangan proses pengolahan jadwal",
+          "Dekomposisi data menjadi bagian",
+          "Pengenalan pola jadwal pembelajaran",
+          "Abstraksi terhadap informasi penting",
+          "Penyusunan algoritma tanpa tujuan"
+        ],
+        answer: 3
+      },
+      {
+        id: 13,
+        question: "Siswa mengamati bahwa setiap kali tombol simpan ditekan, data harus diperiksa terlebih dahulu sebelum disimpan. Ia menemukan kesamaan proses pada beberapa aplikasi. Kegiatan tersebut merupakan ....",
+        options: [
+          "Dekomposisi masalah menjadi komponen",
+          "Abstraksi informasi yang tidak relevan",
+          "Pengenalan pola dari proses",
+          "Pengujian aplikasi secara menyeluruh",
+          "Penyusunan algoritma tanpa urutan"
+        ],
+        answer: 2
+      },
+      {
+        id: 14,
+        question: "Untuk membuat program menghitung luas persegi panjang, siswa menyusun langkah memasukkan panjang dan lebar, menghitung luas, lalu menampilkan hasil. Pilar yang diterapkan adalah ....",
+        options: [
+          "Pengenalan pola bentuk geometris",
+          "Algoritma langkah penyelesaian masalah",
+          "Dekomposisi data menjadi bagian",
+          "Abstraksi informasi yang tidak diperlukan",
+          "Evaluasi tampilan program komputer"
+        ],
+        answer: 1
+      },
+      {
+        id: 15,
+        question: "Sebuah kelompok membuat video pembelajaran tentang keamanan internet. Mereka memilih gambar, suara, dan teks yang berkaitan dengan topik, lalu menghapus bagian yang tidak relevan. Tindakan tersebut menunjukkan ....",
+        options: [
+          "Abstraksi terhadap informasi tidak penting",
+          "Pengenalan pola dalam konten digital",
+          "Dekomposisi video menjadi beberapa bagian",
+          "Pengulangan proses penyuntingan video",
+          "Penyusunan algoritma pembuatan konten"
+        ],
+        answer: 0
+      },
+      {
+        id: 16,
+        question: "Dalam membuat aplikasi pengelolaan nilai, siswa membagi proses menjadi input nilai, penghitungan rata-rata, penentuan predikat, dan pencetakan laporan. Kegiatan tersebut adalah ....",
+        options: [
+          "Pengenalan pola perubahan nilai",
+          "Abstraksi informasi yang diperlukan",
+          "Dekomposisi proses menjadi bagian",
+          "Penyusunan algoritma tanpa perencanaan",
+          "Evaluasi hasil belajar siswa"
+        ],
+        answer: 2
+      },
+      {
+        id: 17,
+        question: "Siswa menemukan bahwa beberapa soal pemrograman menggunakan pola perulangan yang sama. Ia menerapkan pola tersebut pada soal baru. Kegiatan ini merupakan ....",
+        options: [
+          "Penghapusan data yang tidak diperlukan",
+          "Penyusunan algoritma secara langsung",
+          "Dekomposisi program menjadi bagian",
+          "Pengenalan pola penyelesaian masalah",
+          "Abstraksi informasi tanpa tujuan"
+        ],
+        answer: 3
+      },
+      {
+        id: 18,
+        question: "Siswa membuat petunjuk penggunaan aplikasi dengan urutan membuka aplikasi, memasukkan data, menyimpan, dan mencetak laporan. Petunjuk tersebut merupakan ....",
+        options: [
+          "Algoritma langkah penyelesaian masalah",
+          "Pengenalan pola penggunaan aplikasi",
+          "Abstraksi informasi dalam program",
+          "Dekomposisi sistem menjadi komponen",
+          "Evaluasi hasil pengolahan data"
+        ],
+        answer: 0
+      },
+      {
+        id: 19,
+        question: "Dalam menganalisis nilai siswa, seorang guru mengamati bahwa nilai meningkat setelah latihan tambahan. Siswa menggunakan pola tersebut untuk memperkirakan perkembangan berikutnya. Pilar yang digunakan adalah ....",
+        options: [
+          "Dekomposisi data nilai siswa",
+          "Abstraksi informasi nilai penting",
+          "Penyusunan algoritma pengolahan nilai",
+          "Evaluasi perangkat pembelajaran digital",
+          "Pengenalan pola perubahan nilai"
+        ],
+        answer: 4
+      },
+      {
+        id: 20,
+        question: "Ketika membuat aplikasi kalkulator, siswa mengabaikan warna latar karena tidak memengaruhi proses perhitungan. Tindakan tersebut merupakan ....",
+        options: [
+          "Pengulangan proses pemrograman",
+          "Abstraksi terhadap informasi tidak penting",
+          "Pengenalan pola warna aplikasi",
+          "Dekomposisi tampilan perangkat lunak",
+          "Penyusunan algoritma secara teratur"
+        ],
+        answer: 1
+      },
+      {
+        id: 21,
+        question: "Seorang siswa membuat program yang menampilkan angka 1 sampai 100. Ia menggunakan perulangan agar tidak menulis perintah yang sama sebanyak seratus kali. Strategi tersebut bertujuan ....",
+        options: [
+          "Menghapus seluruh perintah program",
+          "Menghindari penggunaan variabel",
+          "Mengulang instruksi secara efisien",
+          "Mengubah kode menjadi gambar",
+          "Menghentikan program sebelum selesai"
+        ],
+        answer: 2
+      },
+      {
+        id: 22,
+        question: "Program menentukan apakah siswa lulus berdasarkan nilai minimal 75. Jika nilai memenuhi syarat, program menampilkan \"Lulus\". Struktur yang tepat adalah ....",
+        options: [
+          "Perulangan tanpa kondisi tertentu",
+          "Penyimpanan data tanpa pemeriksaan",
+          "Penghapusan variabel secara otomatis",
+          "Percabangan berdasarkan kondisi nilai",
+          "Penampilan gambar tanpa perhitungan"
+        ],
+        answer: 3
+      },
+      {
+        id: 23,
+        question: "Dalam membuat aplikasi kasir, siswa menggunakan variabel untuk menyimpan harga barang dan jumlah pembelian. Fungsi variabel tersebut adalah ....",
+        options: [
+          "Menyimpan nilai yang digunakan program",
+          "Menghapus seluruh data transaksi",
+          "Mengganti perangkat keras komputer",
+          "Menampilkan gambar tanpa pengolahan",
+          "Menghentikan proses aplikasi otomatis"
+        ],
+        answer: 0
+      },
+      {
+        id: 24,
+        question: "Sebuah program memiliki banyak kesalahan. Siswa memperbaiki satu bagian, menjalankan program, kemudian memeriksa hasilnya sebelum melanjutkan. Strategi tersebut merupakan ....",
+        options: [
+          "Mengganti semua kode secara bersamaan",
+          "Menyalin program tanpa pengujian",
+          "Menghindari pemeriksaan hasil program",
+          "Menghapus bagian yang belum dipahami",
+          "Memperbaiki dan menguji secara bertahap"
+        ],
+        answer: 4
+      },
+      {
+        id: 25,
+        question: "Aplikasi perpustakaan membutuhkan penyimpanan data buku, anggota, dan transaksi. Teknologi yang paling sesuai adalah ....",
+        options: [
+          "Editor gambar untuk membuat poster",
+          "Database untuk menyimpan data",
+          "Pemutar musik untuk audio",
+          "Kalkulator untuk menghitung angka",
+          "Browser untuk membuka halaman"
+        ],
+        answer: 1
+      },
+      {
+        id: 26,
+        question: "Siswa mencari informasi tentang sejarah kecerdasan artifisial untuk membuat presentasi. Ia memperoleh banyak hasil pencarian. Tindakan terbaik adalah ....",
+        options: [
+          "Memilih hasil paling populer",
+          "Menyalin informasi pertama ditemukan",
+          "Menggunakan sumber tanpa pemeriksaan",
+          "Membandingkan sumber yang kredibel",
+          "Mengabaikan tanggal publikasi informasi"
+        ],
+        answer: 3
+      },
+      {
+        id: 27,
+        question: "Seorang siswa menggunakan AI untuk menjelaskan konsep algoritma. Jawaban AI tampak meyakinkan, tetapi terdapat istilah yang belum dipahami. Tindakan paling tepat adalah ....",
+        options: [
+          "Menyalin jawaban tanpa membaca",
+          "Menganggap seluruh jawaban benar",
+          "Memeriksa dan memahami hasil AI",
+          "Menghindari semua teknologi pembelajaran",
+          "Menyerahkan tugas sepenuhnya kepada AI"
+        ],
+        answer: 2
+      },
+      {
+        id: 28,
+        question: "Siswa menggunakan akun sekolah untuk mengakses aplikasi pembelajaran. Agar akun tetap aman, tindakan yang tepat adalah ....",
+        options: [
+          "Membagikan kata sandi kepada teman",
+          "Menyimpan kata sandi secara terbuka",
+          "Menggunakan satu sandi sederhana",
+          "Mengabaikan pengaturan keamanan akun",
+          "Menggunakan kata sandi kuat dan unik"
+        ],
+        answer: 4
+      },
+      {
+        id: 29,
+        question: "Siswa mengambil gambar dari internet untuk poster sekolah. Ia menemukan bahwa gambar tersebut memiliki lisensi tertentu. Tindakan yang tepat adalah ....",
+        options: [
+          "Menghapus identitas pembuat gambar",
+          "Memeriksa lisensi sebelum menggunakan gambar",
+          "Mengklaim gambar sebagai miliknya",
+          "Mengubah gambar tanpa memperhatikan izin",
+          "Menyebarkan gambar tanpa mencantumkan sumber"
+        ],
+        answer: 1
+      },
+      {
+        id: 30,
+        question: "Sebuah kelompok membuat konten tentang manfaat AI. Mereka ingin memastikan konten tidak menyesatkan pembaca. Langkah yang paling tepat adalah ....",
+        options: [
+          "Menggunakan judul yang berlebihan",
+          "Menyebarkan informasi tanpa pemeriksaan",
+          "Mengutamakan jumlah penonton",
+          "Memverifikasi informasi sebelum publikasi",
+          "Mengabaikan sumber informasi utama"
+        ],
+        answer: 3
+      },
+      {
+        id: 31,
+        question: "Siswa mengolah ribuan data hasil survei untuk menemukan kecenderungan penggunaan internet. Konsep teknologi yang berkaitan dengan pengolahan data dalam jumlah besar adalah ....",
+        options: [
+          "Data kecil dengan format sederhana",
+          "Data pribadi tanpa manfaat analisis",
+          "Data terbatas tanpa perubahan",
+          "Data manual tanpa pengolahan",
+          "Big Data untuk analisis skala besar"
+        ],
+        answer: 4
+      },
+      {
+        id: 32,
+        question: "Seorang siswa menyimpan dokumen tugas pada layanan cloud. Ia dapat membuka dokumen tersebut dari komputer sekolah maupun rumah. Manfaat utama layanan tersebut adalah ....",
+        options: [
+          "Menghilangkan kebutuhan keamanan data",
+          "Mengakses data melalui jaringan internet",
+          "Menghapus seluruh file pengguna",
+          "Menggantikan semua perangkat komputer",
+          "Menyimpan data hanya secara lokal"
+        ],
+        answer: 1
+      },
+      {
+        id: 33,
+        question: "Sekolah menggunakan sensor untuk mengukur suhu ruangan dan mengirimkan hasilnya ke aplikasi. Teknologi tersebut merupakan contoh ....",
+        options: [
+          "Buku cetak tanpa perangkat elektronik",
+          "Poster manual tanpa sensor digital",
+          "Internet of Things pada perangkat",
+          "Meja belajar tanpa koneksi jaringan",
+          "Pensil biasa untuk menulis"
+        ],
+        answer: 2
+      },
+      {
+        id: 34,
+        question: "Sebuah aplikasi mempelajari kebiasaan pengguna dari data sebelumnya untuk memberikan rekomendasi. Teknologi yang mendukung proses tersebut adalah ....",
+        options: [
+          "Machine Learning untuk mempelajari pola",
+          "Pengolahan gambar secara manual",
+          "Penyimpanan data tanpa analisis",
+          "Penghapusan informasi secara otomatis",
+          "Pemrograman tanpa proses pembelajaran"
+        ],
+        answer: 0
+      },
+      {
+        id: 35,
+        question: "Sistem pengenalan wajah menggunakan jaringan saraf berlapis untuk mempelajari ciri gambar. Teknologi tersebut berkaitan dengan ....",
+        options: [
+          "Pengolahan data secara manual",
+          "Penyimpanan gambar tanpa analisis",
+          "Penghapusan pola dari gambar",
+          "Deep Learning melalui jaringan saraf",
+          "Pengubahan gambar menjadi dokumen"
+        ],
+        answer: 3
+      },
+      {
+        id: 36,
+        question: "Siswa menemukan berita tentang teknologi AI yang belum pernah didengar sebelumnya. Untuk memastikan berita tersebut benar, siswa sebaiknya ....",
+        options: [
+          "Memilih berita berdasarkan judul",
+          "Menggunakan informasi paling populer",
+          "Memeriksa kredibilitas sumber berita",
+          "Mengabaikan tanggal publikasi informasi",
+          "Menyalin hasil pencarian pertama"
+        ],
+        answer: 2
+      },
+      {
+        id: 37,
+        question: "Seorang siswa membuat akun media sosial untuk membagikan karya digital. Ia ingin melindungi data pribadinya. Tindakan yang tepat adalah ....",
+        options: [
+          "Mengunggah identitas pribadi secara terbuka",
+          "Membagikan kode OTP kepada teman",
+          "Menggunakan akun tanpa perlindungan",
+          "Menjaga informasi pribadi tetap aman",
+          "Mengabaikan pengaturan privasi aplikasi"
+        ],
+        answer: 3
+      },
+      {
+        id: 38,
+        question: "Aplikasi sekolah ingin mengambil data cuaca dari layanan lain. Pengembang menggunakan API agar kedua layanan dapat berkomunikasi. Fungsi API adalah ....",
+        options: [
+          "Menghapus seluruh data aplikasi",
+          "Menghubungkan layanan melalui antarmuka",
+          "Mengganti perangkat keras komputer",
+          "Membuat gambar tanpa program",
+          "Menghentikan koneksi jaringan otomatis"
+        ],
+        answer: 1
+      },
+      {
+        id: 39,
+        question: "Siswa menggunakan framework dalam pengembangan website sekolah. Framework membantu pekerjaan pengembang karena ....",
+        options: [
+          "Menghapus seluruh struktur program",
+          "Membuat aplikasi tanpa kode",
+          "Menghindari penggunaan logika program",
+          "Mengganti semua bahasa pemrograman",
+          "Menyediakan struktur pengembangan aplikasi"
+        ],
+        answer: 4
+      },
+      {
+        id: 40,
+        question: "Website sekolah harus dapat dibuka dengan nyaman melalui komputer, tablet, dan smartphone. Prinsip desain yang tepat adalah ....",
+        options: [
+          "Membatasi website pada komputer",
+          "Menghilangkan seluruh elemen halaman",
+          "Menyesuaikan tampilan berbagai perangkat",
+          "Mengurangi fungsi navigasi pengguna",
+          "Menampilkan halaman dengan ukuran tetap"
+        ],
+        answer: 2
+      },
+      {
+        id: 41,
+        question: "Seorang siswa menerima pesan yang mengaku berasal dari sekolah dan meminta kata sandi akun. Pesan tersebut memiliki tautan mencurigakan. Tindakan yang tepat adalah ....",
+        options: [
+          "Membalas pesan dengan data lengkap",
+          "Membuka tautan tanpa pemeriksaan",
+          "Mengirim kata sandi kepada pengirim",
+          "Mengabaikan keamanan akun pribadi",
+          "Memeriksa pengirim dan melaporkan pesan"
+        ],
+        answer: 4
+      },
+      {
+        id: 42,
+        question: "Komputer laboratorium terinfeksi virus setelah siswa mengunduh file dari website tidak dikenal. Upaya pencegahan yang tepat adalah ....",
+        options: [
+          "Mengunduh file dari sumber sembarang",
+          "Menggunakan antivirus dan pembaruan",
+          "Menonaktifkan seluruh perlindungan komputer",
+          "Membagikan file tanpa pemeriksaan",
+          "Mengabaikan peringatan keamanan perangkat"
+        ],
+        answer: 1
+      },
+      {
+        id: 43,
+        question: "Siswa membuat website untuk menampilkan informasi kegiatan sekolah. Sebelum menulis kode, ia perlu menentukan fitur dan kebutuhan pengguna. Langkah tersebut merupakan ....",
+        options: [
+          "Menentukan tujuan dan kebutuhan website",
+          "Menghapus semua file proyek",
+          "Membuat kode tanpa rancangan",
+          "Menyalin website tanpa memahami",
+          "Mengganti komputer sebelum mulai"
+        ],
+        answer: 0
+      },
+      {
+        id: 44,
+        question: "Siswa meminta AI membuat ide poster tentang kebersihan sekolah. AI memberikan beberapa ide, tetapi sebagian tidak sesuai kondisi sekolah. Tindakan yang tepat adalah ....",
+        options: [
+          "Menganggap semua ide AI benar",
+          "Menyalin semua ide tanpa seleksi",
+          "Menghindari penggunaan AI sepenuhnya",
+          "Memilih dan menyesuaikan ide AI",
+          "Menyerahkan seluruh keputusan kepada AI"
+        ],
+        answer: 3
+      },
+      {
+        id: 45,
+        question: "Siswa mengunggah video hasil kerja kelompok ke media sosial. Dalam video terdapat musik milik orang lain yang dilindungi hak cipta. Tindakan yang tepat adalah ....",
+        options: [
+          "Menghapus nama pemilik musik",
+          "Menggunakan musik tanpa pemeriksaan",
+          "Mengklaim musik sebagai karya sendiri",
+          "Mengabaikan aturan penggunaan musik",
+          "Menggunakan musik berizin dan mencantumkan sumber"
+        ],
+        answer: 4
+      },
+      {
+        id: 46,
+        question: "Tim siswa membandingkan dua aplikasi berdasarkan kemudahan penggunaan, biaya, dan keamanan. Tujuan kegiatan tersebut adalah ....",
+        options: [
+          "Menghapus seluruh alternatif penyelesaian",
+          "Memilih solusi paling sesuai kebutuhan",
+          "Menghindari pengujian aplikasi digital",
+          "Menggunakan solusi tanpa pertimbangan",
+          "Menambah masalah dalam proyek"
+        ],
+        answer: 1
+      },
+      {
+        id: 47,
+        question: "Siswa membuat konten digital tentang keselamatan berkendara. Agar konten bermanfaat bagi masyarakat, siswa perlu ....",
+        options: [
+          "Mengutamakan sensasi dan kontroversi",
+          "Menyebarkan informasi yang belum jelas",
+          "Menyajikan informasi akurat dan bermanfaat",
+          "Menggunakan gambar tanpa izin",
+          "Mengabaikan tanggapan pembaca konten"
+        ],
+        answer: 2
+      },
+      {
+        id: 48,
+        question: "Program pengolahan nilai menghasilkan angka yang salah. Siswa memeriksa kode, menemukan kesalahan rumus, lalu memperbaikinya. Kegiatan tersebut disebut ....",
+        options: [
+          "Menghapus seluruh fungsi aplikasi",
+          "Mengganti nama semua variabel",
+          "Menghindari penggunaan kode program",
+          "Menemukan dan memperbaiki kesalahan",
+          "Menghentikan proses pengembangan aplikasi"
+        ],
+        answer: 3
+      },
+      {
+        id: 49,
+        question: "Seorang siswa membuat konten edukasi tentang penggunaan AI secara bertanggung jawab. Konten tersebut sebaiknya ....",
+        options: [
+          "Edukatif, positif, dan bertanggung jawab",
+          "Provokatif, menyesatkan, dan berlebihan",
+          "Tidak akurat, tetapi menarik perhatian",
+          "Mengandung hoaks demi popularitas",
+          "Menyebarkan kebencian kepada pengguna"
+        ],
+        answer: 0
+      },
+      {
+        id: 50,
+        question: "Sekolah ingin mengurangi penggunaan kertas melalui aplikasi digital. Siswa diminta merancang solusi yang sesuai kebutuhan guru dan siswa. Pola pikir problem solving yang tepat adalah ....",
+        options: [
+          "Menunggu teman menyelesaikan pekerjaan",
+          "Menghindari masalah yang sulit",
+          "Menyalin solusi tanpa pemahaman",
+          "Mengabaikan kebutuhan pengguna",
+          "Menganalisis masalah dan menguji solusi"
+        ],
+        answer: 4
+      }
+    ];
+
+    // --- STATE APLIKASI ---
+    let currentQuestionIndex = 0;
+    let userAnswers = {};
+    let flaggedQuestions = new Set();
+    let remainingTime = 60 * 60; // 60 menit untuk 50 soal
+    let timerInterval = null;
+    const MAX_STRIKES = 3;
+    let strikes = MAX_STRIKES;
+    let securityLogs = [];
+    let isExamActive = false;
+    let isAdminLoggedIn = false;
+    let currentStudentData = {};
+    let toastTimeout = null;
+    let lastViolationTime = 0;
+
+    const VALID_TOKEN = "CBT2026";
+    const ADMIN_PASS = "admin123";
+    const STORAGE_KEY = "CBT_EXAM_RESULTS";
+
+    // --- INISIALISASI ---
+    window.onload = function () {
+      try {
+        lucide.createIcons();
+        setupAntiCheatProtection();
+        generateVirtualKeyboard();
+        seedInitialDummyData();
+        updateTimerDisplay();
+      } catch (err) {
+        console.error("Gagal menginisialisasi aplikasi:", err);
+      }
+    };
+
+    // --- TOAST NOTIFICATION HELPER ---
+    function showToast(message, type = "info") {
+      const banner = document.getElementById("toastBanner");
+      const msgEl = document.getElementById("toastMessage");
+      const iconEl = document.getElementById("toastIcon");
+      if (!banner || !msgEl) return;
+
+      msgEl.textContent = message;
+      if (iconEl) {
+        iconEl.setAttribute("data-lucide", type === "error" ? "alert-circle" : type === "success" ? "check-circle-2" : "info");
+        iconEl.className = `w-5 h-5 flex-shrink-0 ${
+          type === "error" ? "text-red-400" : type === "success" ? "text-emerald-400" : "text-blue-400"
+        }`;
+        lucide.createIcons();
+      }
+
+      banner.classList.remove("hidden");
+      banner.classList.add("flex");
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        hideToast();
+      }, 3500);
+    }
+
+    function hideToast() {
+      const banner = document.getElementById("toastBanner");
+      if (banner) {
+        banner.classList.add("hidden");
+        banner.classList.remove("flex");
+      }
+    }
+
+    // --- SEED DATA AWAL LOCALSTORAGE ---
+    function seedInitialDummyData() {
+      try {
+        if (!localStorage.getItem(STORAGE_KEY)) {
+          const sampleResults = [
+            {
+              name: "Budi Santoso",
+              id: "20261001",
+              subject: "Koding dan Kecerdasan Artifisial",
+              correct: 45,
+              wrong: 5,
+              score: 90,
+              strikesUsed: 0,
+              logs: ["Ujian selesai dengan bersih"],
+              timestamp: "2026-11-29 08:30"
+            },
+            {
+              name: "Siti Rahma",
+              id: "20261002",
+              subject: "Koding dan Kecerdasan Artifisial",
+              correct: 40,
+              wrong: 10,
+              score: 80,
+              strikesUsed: 1,
+              logs: ["Pencetan tombol terlarang: [PRINTSCREEN]"],
+              timestamp: "2026-11-29 09:15"
+            }
+          ];
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleResults));
+        }
+      } catch (err) {
+        console.error("Gagal menyimpan data awal ke localStorage:", err);
+      }
+    }
+
+    // --- SWITCH ROLE (SISWA / ADMIN) ---
+    function switchRole(role) {
+      if (isExamActive) {
+        showToast("Anda sedang dalam sesi ujian aktif! Selesaikan ujian terlebih dahulu.", "error");
+        return;
+      }
+
+      const btnStudent = document.getElementById("btnRoleStudent");
+      const btnAdmin = document.getElementById("btnRoleAdmin");
+
+      const loginSec = document.getElementById("loginSection");
+      const adminLoginSec = document.getElementById("adminLoginSection");
+      const adminDashSec = document.getElementById("adminDashboardSection");
+      const examSec = document.getElementById("examSection");
+      const resultSec = document.getElementById("resultSection");
+
+      examSec.classList.add("hidden");
+      resultSec.classList.add("hidden");
+
+      if (role === "student") {
+        btnStudent.className = "px-3 py-1.5 rounded-lg font-semibold transition bg-blue-600 text-white shadow";
+        btnAdmin.className = "px-3 py-1.5 rounded-lg font-semibold transition text-slate-300 hover:text-white";
+
+        loginSec.classList.remove("hidden");
+        adminLoginSec.classList.add("hidden");
+        adminDashSec.classList.add("hidden");
+        adminDashSec.classList.remove("flex");
+      } else {
+        btnAdmin.className = "px-3 py-1.5 rounded-lg font-semibold transition bg-blue-600 text-white shadow";
+        btnStudent.className = "px-3 py-1.5 rounded-lg font-semibold transition text-slate-300 hover:text-white";
+
+        loginSec.classList.add("hidden");
+        if (isAdminLoggedIn) {
+          adminLoginSec.classList.add("hidden");
+          adminDashSec.classList.remove("hidden");
+          adminDashSec.classList.add("flex");
+          renderAdminDashboard();
+        } else {
+          adminLoginSec.classList.remove("hidden");
+          adminDashSec.classList.add("hidden");
+          adminDashSec.classList.remove("flex");
+        }
+      }
+      lucide.createIcons();
+    }
+
+    // --- LOGIN ADMIN ---
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const pass = document.getElementById("adminPassword").value;
+      const err = document.getElementById("adminLoginError");
+
+      if (pass === ADMIN_PASS) {
+        isAdminLoggedIn = true;
+        err.classList.add("hidden");
+        document.getElementById("adminPassword").value = "";
+        document.getElementById("adminLoginSection").classList.add("hidden");
+        const dash = document.getElementById("adminDashboardSection");
+        dash.classList.remove("hidden");
+        dash.classList.add("flex");
+        renderAdminDashboard();
+        showToast("Berhasil masuk ke Portal Administrator.", "success");
+      } else {
+        err.textContent = "Password admin salah! Gunakan password default: admin123";
+        err.classList.remove("hidden");
+      }
+    }
+
+    // --- DASHBOARD ADMIN ENGINE ---
+    function getStoredResults() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = JSON.parse(raw || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        console.error("Gagal membaca data hasil ujian:", err);
+        return [];
+      }
+    }
+
+    function saveStoredResults(results) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(results));
+      } catch (err) {
+        console.error("Gagal menyimpan hasil ujian:", err);
+      }
+    }
+
+    function renderAdminDashboard() {
+      const results = getStoredResults();
+      const total = results.length;
+      document.getElementById("statTotalStudents").textContent = total;
+
+      if (total > 0) {
+        const scores = results.map((r) => Number(r.score) || 0);
+        const sum = scores.reduce((acc, val) => acc + val, 0);
+        const avg = (sum / total).toFixed(1);
+        const highest = Math.max(...scores);
+        const lowest = Math.min(...scores);
+
+        document.getElementById("statAvgScore").textContent = avg;
+        document.getElementById("statHighestScore").textContent = highest;
+        document.getElementById("statLowestScore").textContent = lowest;
+      } else {
+        document.getElementById("statAvgScore").textContent = "0";
+        document.getElementById("statHighestScore").textContent = "0";
+        document.getElementById("statLowestScore").textContent = "0";
+      }
+
+      filterAdminTable();
+    }
+
+    function filterAdminTable() {
+      const results = getStoredResults();
+      const query = (document.getElementById("searchStudent")?.value || "").trim().toLowerCase();
+      const tbody = document.getElementById("adminResultTableBody");
+      const countEl = document.getElementById("recordCount");
+
+      const filtered = results.filter((item) => {
+        const name = (item.name || "").toLowerCase();
+        const id = (item.id || "").toLowerCase();
+        const subject = (item.subject || "").toLowerCase();
+        return !query || name.includes(query) || id.includes(query) || subject.includes(query);
+      });
+
+      countEl.textContent = filtered.length;
+      tbody.innerHTML = "";
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="p-8 text-center text-slate-400 text-xs">
+              Belum ada data hasil ujian yang sesuai dengan pencarian.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      filtered.forEach((item) => {
+        const originalIndex = results.findIndex(
+          (r) => r.id === item.id && r.timestamp === item.timestamp && r.name === item.name
+        );
+        const strikeCount = Number(item.strikesUsed) || 0;
+        const strikeBadge =
+          strikeCount === 0
+            ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">0 Strike (Bersih)</span>`
+            : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700" title="${escapeHtml((item.logs || []).join(" | "))}">${strikeCount} Strike</span>`;
+
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50 transition";
+        tr.innerHTML = `
+          <td class="p-4">
+            <div class="font-bold text-slate-800">${escapeHtml(item.name)}</div>
+            <div class="text-[11px] text-slate-500 font-mono">NISN: ${escapeHtml(item.id)}</div>
+          </td>
+          <td class="p-4 text-slate-700">${escapeHtml(item.subject)}</td>
+          <td class="p-4 text-center">
+            <span class="text-emerald-600 font-bold">${Number(item.correct) || 0}</span>
+            <span class="text-slate-400 mx-1">/</span>
+            <span class="text-red-600 font-bold">${Number(item.wrong) || 0}</span>
+          </td>
+          <td class="p-4 text-center">
+            <span class="px-2.5 py-1 rounded-lg font-extrabold text-sm ${
+              Number(item.score) >= 75 ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"
+            }">${Number(item.score) || 0}</span>
+          </td>
+          <td class="p-4">${strikeBadge}</td>
+          <td class="p-4 text-slate-500 font-mono text-[11px]">${escapeHtml(item.timestamp || "-")}</td>
+          <td class="p-4 text-center no-print">
+            <button type="button" onclick="deleteResultRow(${originalIndex})" class="p-2 text-red-600 hover:bg-red-50 rounded-lg transition" title="Hapus Data">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      lucide.createIcons();
+    }
+
+    function deleteResultRow(index) {
+      if (index < 0) return;
+      const results = getStoredResults();
+      if (index >= results.length) return;
+      const removed = results.splice(index, 1);
+      saveStoredResults(results);
+      renderAdminDashboard();
+      showToast(`Data peserta "${removed[0]?.name || "Peserta"}" telah dihapus.`, "info");
+    }
+
+    function clearAllData() {
+      const results = getStoredResults();
+      if (results.length === 0) {
+        showToast("Tidak ada data hasil ujian untuk dihapus.", "info");
+        return;
+      }
+      localStorage.removeItem(STORAGE_KEY);
+      renderAdminDashboard();
+      showToast("Seluruh data hasil ujian telah direset.", "success");
+    }
+
+    function exportToCSV() {
+      const results = getStoredResults();
+      if (results.length === 0) {
+        showToast("Tidak ada data untuk diekspor ke CSV.", "error");
+        return;
+      }
+
+      const headers = ["Nama Peserta", "NISN", "Mata Pelajaran", "Benar", "Salah", "Nilai", "Pelanggaran (Strike)", "Log Keamanan", "Waktu Selesai"];
+      const rows = results.map((r) => [
+        r.name || "",
+        r.id || "",
+        r.subject || "",
+        r.correct ?? 0,
+        r.wrong ?? 0,
+        r.score ?? 0,
+        r.strikesUsed ?? 0,
+        (r.logs || []).join(" ; "),
+        r.timestamp || ""
+      ]);
+
+      const csvContent =
+        "data:text/csv;charset=utf-8," +
+        [headers, ...rows]
+          .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+          .join("\n");
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `rekap_nilai_cbt_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast("File CSV berhasil diunduh.", "success");
+    }
+
+    function printReport() {
+      try {
+        window.print();
+      } catch (err) {
+        showToast("Gagal membuka dialog cetak.", "error");
+      }
+    }
+
+    // --- LOGIN & MULAI UJIAN SISWA ---
+    function handleStartExam(e) {
+      e.preventDefault();
+
+      const name = document.getElementById("studentName").value.trim();
+      const id = document.getElementById("studentId").value.trim();
+      const subject = document.getElementById("examSubject").value;
+      const token = document.getElementById("examToken").value.trim().toUpperCase();
+      const errBox = document.getElementById("loginError");
+
+      if (!name || !id || !subject) {
+        errBox.textContent = "Harap lengkapi semua data peserta dan mata pelajaran.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      if (token !== VALID_TOKEN) {
+        errBox.textContent = `Token ujian tidak valid! Gunakan token: ${VALID_TOKEN}`;
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      errBox.classList.add("hidden");
+
+      // Reset state ujian
+      currentQuestionIndex = 0;
+      userAnswers = {};
+      flaggedQuestions = new Set();
+      remainingTime = 60 * 60; // 60 Menit
+      strikes = MAX_STRIKES;
+      securityLogs = [];
+      isExamActive = true;
+      currentStudentData = { name, id, subject };
+
+      // Tampilkan identitas di header ujian
+      document.getElementById("dispStudentName").textContent = `${name} (${id})`;
+      document.getElementById("dispStudentSubj").textContent = `Mata Pelajaran: ${subject}`;
+
+      // Pindah ke layar ujian
+      document.getElementById("loginSection").classList.add("hidden");
+      document.getElementById("adminLoginSection").classList.add("hidden");
+      document.getElementById("adminDashboardSection").classList.add("hidden");
+      document.getElementById("resultSection").classList.add("hidden");
+      document.getElementById("examSection").classList.remove("hidden");
+      document.getElementById("examSection").classList.add("flex");
+
+      // Minta mode fullscreen
+      requestExamFullscreen();
+
+      // Render soal 1 & mulai timer
+      renderQuestion();
+      renderQuestionGrid();
+      startTimer();
+      lucide.createIcons();
+      showToast("Ujian 50 Soal dimulai! Waktu Anda 60 Menit.", "info");
+    }
+
+    function requestExamFullscreen() {
+      try {
+        const el = document.documentElement;
+        if (!document.fullscreenElement && el.requestFullscreen) {
+          el.requestFullscreen().catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    // --- TIMER ENGINE ---
+    function startTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      updateTimerDisplay();
+
+      timerInterval = setInterval(() => {
+        if (!isExamActive) {
+          clearInterval(timerInterval);
+          return;
+        }
+        remainingTime--;
+        updateTimerDisplay();
+
+        if (remainingTime <= 0) {
+          clearInterval(timerInterval);
+          securityLogs.push("Waktu ujian 60 menit telah habis (otomatis dikumpulkan)");
+          submitExam();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const mins = Math.max(0, Math.floor(remainingTime / 60));
+      const secs = Math.max(0, remainingTime % 60);
+      const formatted = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      const el = document.getElementById("timerDisplay");
+      if (el) el.textContent = formatted;
+    }
+
+    // --- RENDER SOAL & NAVIGASI ---
+    function renderQuestion() {
+      const q = examQuestions[currentQuestionIndex];
+      if (!q) return;
+
+      document.getElementById("currentQuestionNum").textContent = currentQuestionIndex + 1;
+      document.getElementById("questionText").textContent = `${q.id}. ${q.question}`;
+
+      const optionsContainer = document.getElementById("optionsContainer");
+      optionsContainer.innerHTML = "";
+
+      const optionLabels = ["A", "B", "C", "D", "E"];
+      const selectedOption = userAnswers[q.id];
+
+      q.options.forEach((optText, idx) => {
+        const isSelected = selectedOption === idx;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.onclick = () => selectOption(q.id, idx);
+        btn.className = `w-full text-left p-4 rounded-xl border-2 transition flex items-center gap-3.5 ${
+          isSelected
+            ? "border-blue-600 bg-blue-50/80 text-blue-950 shadow-sm"
+            : "border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-700"
+        }`;
+
+        btn.innerHTML = `
+          <span class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs flex-shrink-0 ${
+            isSelected ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 border border-slate-300"
+          }">${optionLabels[idx] || idx + 1}</span>
+          <span class="text-sm font-medium leading-snug">${escapeHtml(optText)}</span>
+        `;
+        optionsContainer.appendChild(btn);
+      });
+
+      // Tombol prev / next
+      document.getElementById("btnPrev").disabled = currentQuestionIndex === 0;
+      document.getElementById("btnNext").disabled = currentQuestionIndex === examQuestions.length - 1;
+
+      // Status ragu-ragu & highlight grid
+      updateFlagButton();
+      highlightActiveGridItem();
+    }
+
+    function selectOption(questionId, optionIndex) {
+      userAnswers[questionId] = optionIndex;
+      renderQuestion();
+      renderQuestionGrid();
+    }
+
+    function navigateQuestion(delta) {
+      const nextIdx = currentQuestionIndex + delta;
+      if (nextIdx >= 0 && nextIdx < examQuestions.length) {
+        currentQuestionIndex = nextIdx;
+        renderQuestion();
+      }
+    }
+
+    function toggleFlag() {
+      const q = examQuestions[currentQuestionIndex];
+      if (!q) return;
+
+      if (flaggedQuestions.has(q.id)) {
+        flaggedQuestions.delete(q.id);
+      } else {
+        flaggedQuestions.add(q.id);
+      }
+      updateFlagButton();
+      renderQuestionGrid();
+    }
+
+    function updateFlagButton() {
+      const q = examQuestions[currentQuestionIndex];
+      const btnFlag = document.getElementById("btnFlag");
+      const flagText = document.getElementById("flagText");
+      if (!q || !btnFlag || !flagText) return;
+
+      const isFlagged = flaggedQuestions.has(q.id);
+      if (isFlagged) {
+        btnFlag.className = "px-4 py-2.5 bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500 rounded-xl font-bold text-sm transition flex items-center gap-1.5 shadow-sm";
+        flagText.textContent = "Ditandai Ragu";
+      } else {
+        btnFlag.className = "px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-xl font-semibold text-sm transition flex items-center gap-1.5";
+        flagText.textContent = "Ragu-ragu";
+      }
+    }
+
+    function renderQuestionGrid() {
+      const grid = document.getElementById("questionGrid");
+      if (!grid) return;
+      grid.innerHTML = "";
+
+      examQuestions.forEach((q, idx) => {
+        const isAnswered = userAnswers[q.id] !== undefined;
+        const isFlagged = flaggedQuestions.has(q.id);
+        const isCurrent = idx === currentQuestionIndex;
+
+        let colorClass = "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300";
+        if (isFlagged) {
+          colorClass = "bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold border border-amber-500";
+        } else if (isAnswered) {
+          colorClass = "bg-blue-600 hover:bg-blue-700 text-white font-bold border border-blue-700";
+        }
+
+        const ringClass = isCurrent ? "ring-2 ring-offset-1 ring-slate-900" : "";
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.qIndex = idx;
+        btn.onclick = () => {
+          currentQuestionIndex = idx;
+          renderQuestion();
+        };
+        btn.className = `h-9 rounded-lg text-xs font-semibold transition flex items-center justify-center ${colorClass} ${ringClass}`;
+        btn.textContent = idx + 1;
+        grid.appendChild(btn);
+      });
+    }
+
+    function highlightActiveGridItem() {
+      const buttons = document.querySelectorAll("#questionGrid button");
+      buttons.forEach((btn, idx) => {
+        if (idx === currentQuestionIndex) {
+          btn.classList.add("ring-2", "ring-offset-1", "ring-slate-900");
+        } else {
+          btn.classList.remove("ring-2", "ring-offset-1", "ring-slate-900");
+        }
+      });
+    }
+
+    // --- VIRTUAL KEYBOARD ---
+    function generateVirtualKeyboard() {
+      const container = document.getElementById("vkKeys");
+      if (!container) return;
+      const keys = "QWERTYUIOPASDFGHJKLZXCVBNM1234567890".split("");
+      container.innerHTML = "";
+
+      keys.forEach((ch) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = ch;
+        btn.className = "py-2 bg-white hover:bg-blue-50 active:bg-blue-100 border border-slate-300 rounded-lg text-slate-800 shadow-2xs transition";
+        btn.onclick = () => appendVirtualKey(ch);
+        container.appendChild(btn);
+      });
+
+      const spaceBtn = document.createElement("button");
+      spaceBtn.type = "button";
+      spaceBtn.textContent = "SPASI";
+      spaceBtn.className = "col-span-2 py-2 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-slate-700 transition";
+      spaceBtn.onclick = () => appendVirtualKey(" ");
+      container.appendChild(spaceBtn);
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.textContent = "HAPUS";
+      delBtn.className = "col-span-2 py-2 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg text-red-700 transition";
+      delBtn.onclick = () => backspaceVirtualKey();
+      container.appendChild(delBtn);
+    }
+
+    function toggleVirtualKeyboard() {
+      const panel = document.getElementById("virtualKeyboardPanel");
+      if (!panel) return;
+      panel.classList.toggle("hidden");
+    }
+
+    function appendVirtualKey(char) {
+      const ta = document.getElementById("vkTargetInput");
+      if (ta) ta.value += char;
+    }
+
+    function backspaceVirtualKey() {
+      const ta = document.getElementById("vkTargetInput");
+      if (ta && ta.value.length > 0) {
+        ta.value = ta.value.slice(0, -1);
+      }
+    }
+
+    // --- SUBMIT MODAL & PENILAIAN ---
+    function confirmSubmitExam() {
+      const modal = document.getElementById("submitModal");
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+    }
+
+    function closeSubmitModal() {
+      const modal = document.getElementById("submitModal");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    function submitExam() {
+      closeSubmitModal();
+      hideSecurityScreen();
+      isExamActive = false;
+      if (timerInterval) clearInterval(timerInterval);
+
+      // Keluar dari fullscreen jika aktif
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      } catch (_) {}
+
+      // Hitung skor (setiap soal bernilai 2 poin untuk total 100)
+      let correct = 0;
+      examQuestions.forEach((q) => {
+        if (userAnswers[q.id] === q.answer) {
+          correct++;
+        }
+      });
+
+      const wrong = examQuestions.length - correct;
+      const score = Math.round((correct / examQuestions.length) * 100);
+      const strikesUsed = MAX_STRIKES - strikes;
+      const finalLogs = securityLogs.length > 0 ? [...securityLogs] : ["Ujian selesai dengan bersih tanpa pelanggaran"];
+      const nowStr = formatNowDateTime();
+
+      // Simpan ke localStorage
+      const results = getStoredResults();
+      results.unshift({
+        name: currentStudentData.name || "Peserta",
+        id: currentStudentData.id || "-",
+        subject: currentStudentData.subject || "-",
+        correct,
+        wrong,
+        score,
+        strikesUsed,
+        logs: finalLogs,
+        timestamp: nowStr
+      });
+      saveStoredResults(results);
+
+      // Tampilkan hasil ujian
+      document.getElementById("examSection").classList.add("hidden");
+      document.getElementById("examSection").classList.remove("flex");
+      document.getElementById("resultSection").classList.remove("hidden");
+      document.getElementById("resultSection").classList.add("flex");
+
+      document.getElementById("finalScore").textContent = score;
+      document.getElementById("correctCount").textContent = correct;
+      document.getElementById("wrongCount").textContent = wrong;
+
+      const logContainer = document.getElementById("securityLogList");
+      logContainer.innerHTML = "";
+      finalLogs.forEach((entry) => {
+        const div = document.createElement("div");
+        div.textContent = `• ${entry}`;
+        logContainer.appendChild(div);
+      });
+
+      lucide.createIcons();
+    }
+
+    // --- ANTI-CHEAT PROTECTION ---
+    function setupAntiCheatProtection() {
+      document.addEventListener("contextmenu", (e) => {
+        if (isExamActive) {
+          e.preventDefault();
+          triggerSecurityViolation("Klik kanan dinonaktifkan selama ujian berlangsung");
+        }
+      });
+
+      ["copy", "cut", "paste"].forEach((evtName) => {
+        document.addEventListener(evtName, (e) => {
+          if (isExamActive) {
+            e.preventDefault();
+            triggerSecurityViolation(`Aktivitas ${evtName.toUpperCase()} terdeteksi dan diblokir`);
+          }
+        });
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (!isExamActive) return;
+
+        const key = (e.key || "").toLowerCase();
+        const isForbiddenCombo =
+          key === "printscreen" ||
+          e.keyCode === 44 ||
+          (e.ctrlKey && ["c", "v", "x", "u", "s", "p", "a"].includes(key)) ||
+          (e.metaKey && ["c", "v", "x", "u", "s", "p", "a", "shift"].includes(key)) ||
+          key === "f12" ||
+          (e.ctrlKey && e.shiftKey && ["i", "j", "c"].includes(key));
+
+        if (isForbiddenCombo) {
+          e.preventDefault();
+          const label = key === "printscreen" || e.keyCode === 44 ? "[PRINTSCREEN]" : `[${e.key.toUpperCase()}]`;
+          triggerSecurityViolation(`Pencetan tombol terlarang: ${label}`);
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (isExamActive && document.hidden) {
+          triggerSecurityViolation("Berpindah tab atau meminimalkan jendela browser");
+        }
+      });
+
+      window.addEventListener("blur", () => {
+        if (isExamActive) {
+          triggerSecurityViolation("Jendela ujian kehilangan fokus (kemungkinan pindah aplikasi)");
+        }
+      });
+
+      document.addEventListener("fullscreenchange", () => {
+        if (isExamActive && !document.fullscreenElement) {
+          triggerSecurityViolation("Keluar dari mode layar penuh (Fullscreen)");
+        }
+      });
+    }
+
+    function triggerSecurityViolation(reason) {
+      if (!isExamActive) return;
+
+      const now = Date.now();
+      if (now - lastViolationTime < 900) return;
+      lastViolationTime = now;
+
+      strikes = Math.max(0, strikes - 1);
+      const logEntry = `${formatNowDateTime()} - ${reason} (Sisa strike: ${strikes})`;
+      securityLogs.push(logEntry);
+
+      if (strikes <= 0) {
+        securityLogs.push("Batas pelanggaran (3/3) tercapai — ujian otomatis dikumpulkan");
+        submitExam();
+        showToast("Batas pelanggaran tercapai! Ujian otomatis dikumpulkan.", "error");
+        return;
+      }
+
+      document.getElementById("securityReason").textContent = reason;
+      document.getElementById("strikeCounter").textContent = `${strikes} / ${MAX_STRIKES}`;
+
+      const screen = document.getElementById("securityScreen");
+      screen.classList.remove("hidden");
+      screen.classList.add("flex");
+      lucide.createIcons();
+    }
+
+    function hideSecurityScreen() {
+      const screen = document.getElementById("securityScreen");
+      if (screen) {
+        screen.classList.add("hidden");
+        screen.classList.remove("flex");
+      }
+    }
+
+    function resumeExam() {
+      hideSecurityScreen();
+      requestExamFullscreen();
+      showToast("Silakan lanjutkan ujian dengan tertib.", "info");
+    }
+
+    // --- UTILITAS ---
+    function formatNowDateTime() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
